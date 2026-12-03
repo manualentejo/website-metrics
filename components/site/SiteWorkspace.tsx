@@ -87,21 +87,27 @@ export default async function SiteWorkspace({
             <SiteIcon url={site.url} name={site.name} size={44} className="p-1.5 ring-1 ring-inset ring-stroke-soft-200" />
             <div className="min-w-0">
               <h1 className="truncate text-title-h5 text-text-strong-950">{site.name}</h1>
-              <a href={site.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-paragraph-xs text-text-sub-600 hover:text-text-strong-950">
-                {domain}
-                <RiExternalLinkLine className="size-3.5" />
-              </a>
+              {site.url ? (
+                <a href={site.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-paragraph-xs text-text-sub-600 hover:text-text-strong-950">
+                  {domain}
+                  <RiExternalLinkLine className="size-3.5" />
+                </a>
+              ) : (
+                <Link href={`/site/${siteId}/settings?config=1`} className="text-paragraph-xs text-text-sub-600 underline underline-offset-2 hover:text-text-strong-950">
+                  {canEdit ? "Adicionar o link do site" : "Sem link do site"}
+                </Link>
+              )}
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <SiteSwitcher sites={all.map((s) => ({ id: s.id, name: s.name }))} currentId={siteId} tab={current.path} />
             <StatusSelect siteId={site.id} status={site.status as Status} readOnly={!canEdit} />
-            {canEdit && <RunAuditButton sites={[{ id: site.id, name: site.name }]} label="Executar auditoria" />}
+            {canEdit && site.url && <RunAuditButton sites={[{ id: site.id, name: site.name }]} label="Executar auditoria" />}
             <AskGeminiButton />
           </div>
         </header>
         <p className="mt-2 text-paragraph-xs text-text-soft-400">
-          {last ? `Última auditoria: ${formatDateTime(last.ranAt)}` : "Nenhuma auditoria ainda. A primeira roda na próxima sexta às 15h (Brasília), ou use Executar auditoria."}
+          {!site.url ? "Sem link do site: as notas de desempenho, SEO e GEO aparecem depois que ele for adicionado." : last ? `Última auditoria: ${formatDateTime(last.ranAt)}` : "Nenhuma auditoria ainda. A primeira roda na próxima sexta às 15h (Brasília), ou use Executar auditoria."}
         </p>
 
         <nav aria-label="Seções do site" className="-mx-1 mt-4 flex items-center justify-between gap-4 overflow-x-auto border-b border-stroke-soft-200">

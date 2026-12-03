@@ -6,6 +6,7 @@ const nextConfig = {
   async redirects() {
     return [
       // A página Análises foi removida; o histórico de cada site fica em /site/[id]/history.
+      { source: "/acompanhamento", destination: "/projetos", permanent: false },
       { source: "/correcoes", destination: "/alertas", permanent: true },
       { source: "/analises", destination: "/", permanent: false },
       // SEO agora é uma categoria dentro de Desempenho; Concorrentes ficou dentro de GEO.

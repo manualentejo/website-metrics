@@ -30,7 +30,7 @@ export default async function AppFrame({ children }: { children: ReactNode }) {
   const visible = allSites.filter((s) => canViewSite(viewer, s, accessible, s.id));
 
   const initialCollapsed = (await cookies()).get("sidebar")?.value === "collapsed";
-  const missingIcons = viewer.owner && visible.some((s) => !icons[hostKey(s.url)]);
+  const missingIcons = viewer.owner && visible.some((s) => s.url && !icons[hostKey(s.url)]);
 
   return (
     <SiteIconsProvider icons={icons}>

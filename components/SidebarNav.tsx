@@ -9,7 +9,7 @@ import { RiCalendarLine, RiDashboardLine, RiGlobalLine, RiLayoutColumnLine, RiNo
 const NAV: { href: string; label: string; icon: ComponentType<{ className?: string }> }[] = [
   { href: "/", label: "Visão geral", icon: RiDashboardLine },
   { href: "/sites", label: "Sites", icon: RiGlobalLine },
-  { href: "/acompanhamento", label: "Acompanhamento", icon: RiLayoutColumnLine },
+  { href: "/projetos", label: "Projetos", icon: RiLayoutColumnLine },
   { href: "/alertas", label: "Alertas", icon: RiNotification3Line },
   { href: "/relatorios", label: "Relatórios", icon: RiCalendarLine },
   { href: "/chat", label: "Numa AI", icon: RiSparklingLine },

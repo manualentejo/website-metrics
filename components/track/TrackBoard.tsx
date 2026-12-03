@@ -2,23 +2,91 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { RiAddLine, RiCalendarLine, RiChat3Line, RiCheckboxCircleFill, RiCheckboxCircleLine, RiCheckLine, RiCloseLine, RiDeleteBinLine, RiListCheck2, RiUser3Line } from "@remixicon/react";
+import {
+  RiAddLine,
+  RiArrowLeftSLine,
+  RiArrowRightSLine,
+  RiCalendarLine,
+  RiChat3Line,
+  RiCheckboxCircleLine,
+  RiCheckLine,
+  RiCloseLine,
+  RiDeleteBinLine,
+  RiErrorWarningLine,
+  RiFlagLine,
+  RiLayoutColumnLine,
+  RiListCheck2,
+  RiLoader3Line,
+  RiPercentLine,
+  RiSearchLine,
+  RiStackLine,
+} from "@remixicon/react";
 import Button from "@/components/ui/Button";
 import Modal, { Field } from "@/components/ui/Modal";
 import Select from "@/components/ui/Select";
+import { Segmented } from "@/components/ui/Page";
 import { inputClass } from "@/components/ui/fields";
 import { formatDateTime, formatDay } from "@/lib/format";
-import { STAGES, progressOf, type StageKey, type TrackCard } from "@/lib/trackingTypes";
+import { PRIORITIES, STAGES, STAGE_PILL, STATUSES, progressOf, todayKey, type PriorityKey, type StageKey, type StatusKey, type TrackCard } from "@/lib/trackingTypes";
 
 type Act = (body: Record<string, unknown>) => Promise<boolean>;
+type View = "kanban" | "lista" | "calendario";
+type Group = "stage" | "status";
 
-/** Quadro de acompanhamento (estilo Trello): uma coluna por etapa, cartões com subtarefas e comentários. */
+const stageLabel = (k: StageKey) => STAGES.find((s) => s.key === k)!.label;
+const statusOf = (k: StatusKey) => STATUSES.find((s) => s.key === k)!;
+const priorityOf = (k: PriorityKey | null) => PRIORITIES.find((p) => p.key === k) ?? null;
+const day = (d: string) => formatDay(`${d}T12:00:00Z`);
+const late = (c: TrackCard) => !c.done && !!c.due && c.due < todayKey();
+
+function Pill({ className, children }: { className: string; children: React.ReactNode }) {
+  return <span className={`inline-flex items-center gap-1 whitespace-nowrap rounded-md px-1.5 py-0.5 text-label-xs ${className}`}>{children}</span>;
+}
+
+function Priority({ value }: { value: PriorityKey | null }) {
+  const p = priorityOf(value);
+  return p ? (
+    <Pill className={p.cls}>
+      <RiFlagLine className="size-3" />
+      {p.label}
+    </Pill>
+  ) : null;
+}
+
+function Avatar({ name }: { name: string }) {
+  return (
+    <span title={name} className="flex size-6 flex-shrink-0 items-center justify-center rounded-full bg-bg-strong-950 text-[10px] uppercase text-text-white-0">
+      {name.slice(0, 2)}
+    </span>
+  );
+}
+
+function Stat({ icon: Icon, value, label, alert = false }: { icon: typeof RiStackLine; value: string | number; label: string; alert?: boolean }) {
+  return (
+    <div className="panel-edge flex items-center gap-3 rounded-2xl bg-bg-white-0 p-4">
+      <span className={`flex size-10 flex-shrink-0 items-center justify-center rounded-xl ${alert ? "bg-error-base" : "bg-bg-strong-950"} text-text-white-0`}>
+        <Icon className="size-5" />
+      </span>
+      <span className="min-w-0">
+        <span className="block text-title-h5 tabular-nums text-text-strong-950">{value}</span>
+        <span className="block truncate text-paragraph-xs text-text-sub-600">{label}</span>
+      </span>
+    </div>
+  );
+}
+
+/** Quadro do projeto: indicadores, visões (Kanban, Lista, Calendário) e tarefas por etapa ou status. */
 export default function TrackBoard({ siteId, initial, canEdit, me, isOwner }: { siteId: string; initial: TrackCard[]; canEdit: boolean; me: string; isOwner: boolean }) {
   const [cards, setCards] = useState(initial);
   const [openId, setOpenId] = useState<string | null>(null);
+  const [creating, setCreating] = useState<Partial<{ stage: StageKey; status: StatusKey; due: string }> | null>(null);
+  const [view, setView] = useState<View>("kanban");
+  const [group, setGroup] = useState<Group>("stage");
+  const [stage, setStage] = useState<"" | StageKey>("");
+  const [priority, setPriority] = useState<"" | PriorityKey>("");
+  const [q, setQ] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [drag, setDrag] = useState<string | null>(null);
   const router = useRouter();
 
   const act: Act = async (body) => {
@@ -41,14 +109,16 @@ export default function TrackBoard({ siteId, initial, canEdit, me, isOwner }: { 
 
   // Muda na tela antes de o servidor responder, para marcar e arrastar sem esperar.
   const optimistic = (cardId: string, patch: Partial<TrackCard>) => setCards((c) => c.map((x) => (x.id === cardId ? { ...x, ...patch } : x)));
-
-  const progress = progressOf(cards);
+  const move = (cardId: string, patch: { stage?: StageKey; status?: StatusKey }) => {
+    optimistic(cardId, { ...patch, ...(patch.status ? { done: patch.status === "done" } : {}) });
+    void act({ action: "updateCard", cardId, ...patch });
+  };
 
   if (!cards.length) {
     return (
-      <div className="rounded-2xl panel-edge bg-bg-white-0 px-6 py-12 text-center">
-        <h2 className="text-label-lg text-text-strong-950">Acompanhamento ainda não iniciado</h2>
-        <p className="mx-auto mt-1 max-w-md text-paragraph-sm text-text-sub-600">Cria as etapas Preview 1, Preview 2 e Final com uma lista inicial que você pode editar.</p>
+      <div className="panel-edge rounded-2xl bg-bg-white-0 px-6 py-12 text-center">
+        <h2 className="text-label-lg text-text-strong-950">Este projeto ainda não tem tarefas</h2>
+        <p className="mx-auto mt-1 max-w-md text-paragraph-sm text-text-sub-600">Comece com o modelo das etapas Preview 1, Preview 2 e Final, que você pode editar.</p>
         {canEdit && (
           <Button className="mt-4" disabled={busy} onClick={() => act({ action: "start" })}>
             {busy ? "Criando…" : "Iniciar acompanhamento"}
@@ -59,80 +129,299 @@ export default function TrackBoard({ siteId, initial, canEdit, me, isOwner }: { 
     );
   }
 
+  const progress = progressOf(cards);
+  const doneCount = cards.filter((c) => c.done).length;
+  const term = q.trim().toLowerCase();
+  const list = cards.filter((c) => (!stage || c.stage === stage) && (!priority || c.priority === priority) && (!term || `${c.title} ${c.description} ${c.assignee ?? ""}`.toLowerCase().includes(term)));
   const open = cards.find((c) => c.id === openId) ?? null;
 
   return (
     <div className="space-y-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Stat icon={RiStackLine} value={cards.length} label="Tarefas no projeto" />
+        <Stat icon={RiLoader3Line} value={cards.filter((c) => c.status === "doing" || c.status === "review").length} label="Em andamento ou revisão" />
+        <Stat icon={RiPercentLine} value={`${Math.round((doneCount / cards.length) * 100)}%`} label={progress.finished ? "Projeto concluído" : `Concluído · etapa ${progress.current?.label ?? "-"}`} />
+        <Stat icon={RiErrorWarningLine} value={cards.filter(late).length} label="Atrasadas" alert={cards.some(late)} />
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2">
+        <Segmented
+          label="Visão"
+          items={[
+            { label: "Kanban", href: "#", active: view === "kanban" },
+            { label: "Lista", href: "#", active: view === "lista" },
+            { label: "Calendário", href: "#", active: view === "calendario" },
+          ]}
+          onSelect={(i) => setView((["kanban", "lista", "calendario"] as const)[i])}
+        />
+        {view === "kanban" && (
+          <Segmented
+            label="Colunas"
+            items={[
+              { label: "Por etapa", href: "#", active: group === "stage" },
+              { label: "Por status", href: "#", active: group === "status" },
+            ]}
+            onSelect={(i) => setGroup(i === 0 ? "stage" : "status")}
+          />
+        )}
+        <label className="relative min-w-[10rem] flex-1 sm:max-w-[15rem]">
+          <span className="sr-only">Buscar tarefa</span>
+          <RiSearchLine className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-text-soft-400" />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar tarefa" className={`${inputClass} w-full pl-9`} />
+        </label>
+        <Select value={stage} onChange={(e) => setStage(e.target.value as "" | StageKey)} aria-label="Etapa" wrapperClassName="w-36">
+          <option value="">Todas etapas</option>
+          {STAGES.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
+        </Select>
+        <Select value={priority} onChange={(e) => setPriority(e.target.value as "" | PriorityKey)} aria-label="Prioridade" wrapperClassName="w-36">
+          <option value="">Prioridade</option>
+          {PRIORITIES.map((p) => <option key={p.key} value={p.key}>{p.label}</option>)}
+        </Select>
+        {canEdit && (
+          <Button className="ml-auto" onClick={() => setCreating({})}>
+            <RiAddLine className="size-4" />
+            Nova tarefa
+          </Button>
+        )}
+      </div>
+
       {error && <p role="alert" className="text-paragraph-sm text-error-base">{error}</p>}
-      <div className="grid gap-3 lg:grid-cols-3">
-        {progress.stages.map((s) => {
-          const list = cards.filter((c) => c.stage === s.key);
-          const pct = s.total ? Math.round((s.done / s.total) * 100) : 0;
+
+      {view === "kanban" && <Kanban cards={list} group={group} canEdit={canEdit} onOpen={setOpenId} onNew={setCreating} onMove={move} />}
+      {view === "lista" && <ListView cards={list} canEdit={canEdit} onOpen={setOpenId} onMove={move} />}
+      {view === "calendario" && <CalendarView cards={list} canEdit={canEdit} onOpen={setOpenId} onNew={setCreating} />}
+
+      {creating && <NewTaskDialog preset={creating} act={act} error={error} onClose={() => setCreating(null)} />}
+      {open && <CardDialog key={open.id} card={open} canEdit={canEdit} me={me} isOwner={isOwner} act={act} optimistic={optimistic} error={error} onClose={() => setOpenId(null)} />}
+    </div>
+  );
+}
+
+function Kanban({ cards, group, canEdit, onOpen, onNew, onMove }: { cards: TrackCard[]; group: Group; canEdit: boolean; onOpen: (id: string) => void; onNew: (p: { stage?: StageKey; status?: StatusKey }) => void; onMove: (id: string, p: { stage?: StageKey; status?: StatusKey }) => void }) {
+  const [drag, setDrag] = useState<string | null>(null);
+  const [over, setOver] = useState<string | null>(null);
+  const columns =
+    group === "stage"
+      ? STAGES.map((s) => ({ key: s.key as string, label: s.label, pill: STAGE_PILL[s.key], patch: { stage: s.key } as { stage?: StageKey; status?: StatusKey } }))
+      : STATUSES.map((s) => ({ key: s.key as string, label: s.label, pill: s.pill as string, patch: { status: s.key } as { stage?: StageKey; status?: StatusKey } }));
+  const keyOf = (c: TrackCard) => (group === "stage" ? c.stage : c.status);
+
+  return (
+    <div className="overflow-x-auto pb-1">
+      <div className={`grid gap-3 ${group === "stage" ? "md:min-w-[48rem] md:grid-cols-3" : "md:min-w-[64rem] md:grid-cols-4"}`}>
+        {columns.map((col) => {
+          const items = cards.filter((c) => keyOf(c) === col.key);
           return (
             <section
-              key={s.key}
-              aria-label={s.label}
-              onDragOver={(e) => canEdit && drag && e.preventDefault()}
-              onDrop={() => {
+              key={col.key}
+              aria-label={col.label}
+              onDragOver={(e) => {
                 if (!canEdit || !drag) return;
+                e.preventDefault();
+                setOver(col.key);
+              }}
+              onDrop={() => {
                 const c = cards.find((x) => x.id === drag);
                 setDrag(null);
-                if (!c || c.stage === s.key) return;
-                optimistic(c.id, { stage: s.key });
-                void act({ action: "updateCard", cardId: c.id, stage: s.key });
+                setOver(null);
+                if (canEdit && c && keyOf(c) !== col.key) onMove(c.id, col.patch);
               }}
-              className="flex min-w-0 flex-col rounded-2xl bg-bg-weak-50 p-2.5 ring-1 ring-inset ring-stroke-soft-200"
+              className="flex min-w-0 flex-col gap-2"
             >
-              <header className="px-1.5 pb-2.5 pt-1">
-                <div className="flex items-center justify-between gap-2">
-                  <h2 className="text-label-md text-text-strong-950">{s.label}</h2>
-                  <span className="text-label-xs tabular-nums text-text-sub-600">{s.done}/{s.total}</span>
-                </div>
-                <p className="text-paragraph-xs text-text-sub-600">{s.hint}</p>
-                <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-bg-soft-200" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
-                  <div className={`h-full rounded-full transition-all ${pct === 100 ? "bg-success-base" : "bg-bg-strong-950"}`} style={{ width: `${pct}%` }} />
-                </div>
+              <header className="flex items-center justify-between gap-2">
+                <span className={`inline-flex h-8 items-center gap-2 rounded-full pl-3 pr-1.5 text-label-sm ${col.pill}`}>
+                  {col.label}
+                  <span className="rounded-full bg-bg-white-0 px-2 text-label-xs tabular-nums text-text-strong-950">{items.length}</span>
+                </span>
+                {canEdit && (
+                  <button type="button" aria-label={`Nova tarefa em ${col.label}`} onClick={() => onNew(col.patch)} className="flex size-8 items-center justify-center rounded-lg text-text-sub-600 hover:bg-[color:var(--accent-soft)] hover:text-text-strong-950">
+                    <RiAddLine className="size-4" />
+                  </button>
+                )}
               </header>
-              <ul className="space-y-2">
-                {list.map((c) => {
+              <ul className={`min-h-[6rem] flex-1 space-y-2 rounded-2xl p-1 transition ${over === col.key && drag ? "bg-bg-soft-200 ring-1 ring-dashed ring-stroke-sub-300" : ""}`}>
+                {items.map((c) => {
                   const doneItems = c.items.filter((i) => i.done).length;
                   return (
-                    <li key={c.id} draggable={canEdit} onDragStart={() => setDrag(c.id)} onDragEnd={() => setDrag(null)} className={`panel-edge rounded-xl bg-bg-white-0 p-3 ${canEdit ? "cursor-grab" : ""} ${drag === c.id ? "opacity-50" : ""}`}>
-                      <div className="flex items-start gap-2">
-                        <button
-                          type="button"
-                          disabled={!canEdit}
-                          aria-label={c.done ? "Reabrir cartão" : "Concluir cartão"}
-                          aria-pressed={c.done}
-                          onClick={() => {
-                            optimistic(c.id, { done: !c.done });
-                            void act({ action: "updateCard", cardId: c.id, done: !c.done });
-                          }}
-                          className="mt-px flex-shrink-0 disabled:cursor-default"
-                        >
-                          {c.done ? <RiCheckboxCircleFill className="size-5 text-success-base" /> : <RiCheckboxCircleLine className="size-5 text-text-soft-400" />}
-                        </button>
-                        <button type="button" onClick={() => setOpenId(c.id)} className="min-w-0 flex-1 text-left">
-                          <span className={`block text-label-sm text-text-strong-950 ${c.done ? "line-through opacity-60" : ""}`}>{c.title}</span>
-                          <span className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-paragraph-xs text-text-sub-600">
-                            {c.items.length > 0 && <span className="inline-flex items-center gap-1"><RiListCheck2 className="size-3.5" />{doneItems}/{c.items.length}</span>}
-                            {c.comments.length > 0 && <span className="inline-flex items-center gap-1"><RiChat3Line className="size-3.5" />{c.comments.length}</span>}
-                            {c.due && <span className="inline-flex items-center gap-1"><RiCalendarLine className="size-3.5" />{formatDay(`${c.due}T12:00:00Z`)}</span>}
-                            {c.assignee && <span className="inline-flex items-center gap-1"><RiUser3Line className="size-3.5" />{c.assignee}</span>}
+                    <li key={c.id} draggable={canEdit} onDragStart={() => setDrag(c.id)} onDragEnd={() => { setDrag(null); setOver(null); }} className={drag === c.id ? "opacity-50" : ""}>
+                      <button type="button" onClick={() => onOpen(c.id)} className={`panel-edge block w-full rounded-2xl bg-bg-white-0 p-3.5 text-left transition hover:-translate-y-px ${canEdit ? "cursor-grab" : ""}`}>
+                        <span className="flex flex-wrap items-center gap-1.5">
+                          {group === "stage" ? <Pill className={statusOf(c.status).pill}>{statusOf(c.status).label}</Pill> : <Pill className={STAGE_PILL[c.stage]}>{stageLabel(c.stage)}</Pill>}
+                          <Priority value={c.priority} />
+                        </span>
+                        <span className={`mt-2.5 block text-label-md text-text-strong-950 ${c.done ? "line-through opacity-60" : ""}`}>{c.title}</span>
+                        {c.description && <span className="mt-0.5 block truncate text-paragraph-xs text-text-sub-600">{c.description}</span>}
+                        {c.due && (
+                          <span className={`mt-2.5 inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-paragraph-xs ${late(c) ? "bg-error-lighter text-error-base" : "bg-bg-weak-50 text-text-sub-600"}`}>
+                            <RiCalendarLine className="size-3.5" />
+                            Prazo: {day(c.due)}
                           </span>
-                        </button>
-                      </div>
+                        )}
+                        <span className="mt-3 flex items-center justify-between gap-2 border-t border-stroke-soft-200 pt-2.5 text-paragraph-xs text-text-sub-600">
+                          {c.assignee ? <Avatar name={c.assignee} /> : <span className="text-text-soft-400">Sem responsável</span>}
+                          <span className="flex items-center gap-3">
+                            {c.items.length > 0 && <span className="inline-flex items-center gap-1"><RiListCheck2 className="size-3.5" />{doneItems}/{c.items.length}</span>}
+                            <span className="inline-flex items-center gap-1"><RiChat3Line className="size-3.5" />{c.comments.length}</span>
+                          </span>
+                        </span>
+                      </button>
                     </li>
                   );
                 })}
+                {items.length === 0 && <li className="rounded-2xl border border-dashed border-stroke-sub-300 px-3 py-5 text-center text-paragraph-xs text-text-soft-400">Sem tarefas</li>}
               </ul>
-              {canEdit && <AddLine placeholder="Novo cartão" onAdd={(title) => act({ action: "addCard", stage: s.key, title })} />}
             </section>
           );
         })}
       </div>
-      {open && <CardDialog key={open.id} card={open} canEdit={canEdit} me={me} isOwner={isOwner} act={act} optimistic={optimistic} error={error} onClose={() => setOpenId(null)} />}
     </div>
+  );
+}
+
+function ListView({ cards, canEdit, onOpen, onMove }: { cards: TrackCard[]; canEdit: boolean; onOpen: (id: string) => void; onMove: (id: string, p: { status: StatusKey }) => void }) {
+  return (
+    <div className="panel-edge overflow-x-auto rounded-2xl bg-bg-white-0">
+      <table className="w-full min-w-[44rem] text-left">
+        <thead>
+          <tr className="border-b border-stroke-soft-200 text-label-xs uppercase tracking-wide text-text-soft-400">
+            {["Tarefa", "Etapa", "Status", "Prioridade", "Responsável", "Prazo"].map((h) => <th key={h} className="px-4 py-2.5 font-normal">{h}</th>)}
+          </tr>
+        </thead>
+        <tbody>
+          {cards.map((c) => (
+            <tr key={c.id} className="border-b border-stroke-soft-200 last:border-b-0 hover:bg-bg-weak-50">
+              <td className="px-4 py-2.5">
+                <button type="button" onClick={() => onOpen(c.id)} className={`text-left text-label-sm text-text-strong-950 hover:underline ${c.done ? "line-through opacity-60" : ""}`}>{c.title}</button>
+              </td>
+              <td className="px-4 py-2.5"><Pill className={STAGE_PILL[c.stage]}>{stageLabel(c.stage)}</Pill></td>
+              <td className="px-4 py-2.5">
+                <Select value={c.status} disabled={!canEdit} aria-label={`Status de ${c.title}`} wrapperClassName="w-40" onChange={(e) => onMove(c.id, { status: e.target.value as StatusKey })}>
+                  {STATUSES.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
+                </Select>
+              </td>
+              <td className="px-4 py-2.5">{c.priority ? <Priority value={c.priority} /> : <span className="text-text-soft-400">—</span>}</td>
+              <td className="px-4 py-2.5 text-paragraph-sm text-text-sub-600">{c.assignee ?? "—"}</td>
+              <td className={`whitespace-nowrap px-4 py-2.5 text-paragraph-sm ${late(c) ? "text-error-base" : "text-text-sub-600"}`}>{c.due ? day(c.due) : "—"}</td>
+            </tr>
+          ))}
+          {cards.length === 0 && <tr><td colSpan={6} className="px-4 py-8 text-center text-paragraph-sm text-text-sub-600">Nenhuma tarefa com esses filtros.</td></tr>}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+const MONTHS = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
+
+function CalendarView({ cards, canEdit, onOpen, onNew }: { cards: TrackCard[]; canEdit: boolean; onOpen: (id: string) => void; onNew: (p: { due: string }) => void }) {
+  const today = todayKey();
+  const [ym, setYm] = useState(today.slice(0, 7));
+  const [y, m] = ym.split("-").map(Number);
+  const first = new Date(Date.UTC(y, m - 1, 1)).getUTCDay();
+  const total = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  const cells: (number | null)[] = [...Array(first).fill(null), ...Array.from({ length: total }, (_, i) => i + 1)];
+  while (cells.length % 7) cells.push(null);
+  const shift = (d: number) => setYm(new Date(Date.UTC(y, m - 1 + d, 1)).toISOString().slice(0, 7));
+  const noDate = cards.filter((c) => !c.due).length;
+
+  return (
+    <div className="panel-edge overflow-hidden rounded-2xl bg-bg-white-0">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stroke-soft-200 px-4 py-2.5">
+        <h3 className="text-label-md text-text-strong-950">{MONTHS[m - 1]} de {y}</h3>
+        <div className="flex items-center gap-2">
+          {noDate > 0 && <span className="text-paragraph-xs text-text-sub-600">{noDate} sem prazo</span>}
+          <Button variant="outline" size="icon" aria-label="Mês anterior" onClick={() => shift(-1)}><RiArrowLeftSLine className="size-4" /></Button>
+          <Button variant="outline" size="icon" aria-label="Próximo mês" onClick={() => shift(1)}><RiArrowRightSLine className="size-4" /></Button>
+        </div>
+      </div>
+      <div className="overflow-x-auto">
+        <div className="grid min-w-[40rem] grid-cols-7">
+          {["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"].map((w) => <div key={w} className="bg-bg-weak-50 px-2 py-1.5 text-label-xs uppercase text-text-soft-400">{w}</div>)}
+          {cells.map((d, i) => {
+            const key = d ? `${ym}-${String(d).padStart(2, "0")}` : "";
+            return (
+              <div key={i} className={`group min-h-24 space-y-1 border-r border-t border-stroke-soft-200 p-1.5 ${d ? "" : "bg-bg-weak-50"}`}>
+                {d && (
+                  <div className="flex items-center justify-between">
+                    <span className={`flex size-6 items-center justify-center rounded-full text-paragraph-xs tabular-nums ${key === today ? "bg-bg-strong-950 text-text-white-0" : "text-text-sub-600"}`}>{d}</span>
+                    {canEdit && (
+                      <button type="button" aria-label={`Nova tarefa em ${day(key)}`} onClick={() => onNew({ due: key })} className="text-text-soft-400 opacity-0 hover:text-text-strong-950 focus-visible:opacity-100 group-hover:opacity-100">
+                        <RiAddLine className="size-4" />
+                      </button>
+                    )}
+                  </div>
+                )}
+                {d && cards.filter((c) => c.due === key).map((c) => (
+                  <button key={c.id} type="button" onClick={() => onOpen(c.id)} className={`block w-full truncate rounded-md px-1.5 py-1 text-left text-label-xs ${STAGE_PILL[c.stage]} ${c.done ? "line-through opacity-60" : ""}`}>{c.title}</button>
+                ))}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function NewTaskDialog({ preset, act, error, onClose }: { preset: Partial<{ stage: StageKey; status: StatusKey; due: string }>; act: Act; error: string | null; onClose: () => void }) {
+  const [title, setTitle] = useState("");
+  const [stage, setStage] = useState<StageKey>(preset.stage ?? "preview1");
+  const [status, setStatus] = useState<StatusKey>(preset.status ?? "todo");
+  const [priority, setPriority] = useState("");
+  const [due, setDue] = useState(preset.due ?? "");
+  const [assignee, setAssignee] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  async function create() {
+    if (!title.trim() || busy) return;
+    setBusy(true);
+    if (await act({ action: "addCard", title, stage, status, priority, due, assignee })) onClose();
+    setBusy(false);
+  }
+
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      title="Nova tarefa"
+      footer={
+        <>
+          <Button variant="outline" onClick={onClose}>Cancelar</Button>
+          <Button onClick={create} disabled={busy || !title.trim()}>{busy ? "Criando…" : "Criar tarefa"}</Button>
+        </>
+      }
+    >
+      <div className="space-y-3">
+        <Field label="Título">
+          <input autoFocus value={title} maxLength={120} onChange={(e) => setTitle(e.target.value)} onKeyDown={(e) => e.key === "Enter" && create()} className={`${inputClass} w-full`} />
+        </Field>
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="Etapa">
+            <Select value={stage} wrapperClassName="w-full" onChange={(e) => setStage(e.target.value as StageKey)}>
+              {STAGES.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
+            </Select>
+          </Field>
+          <Field label="Status">
+            <Select value={status} wrapperClassName="w-full" onChange={(e) => setStatus(e.target.value as StatusKey)}>
+              {STATUSES.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
+            </Select>
+          </Field>
+          <Field label="Prioridade">
+            <Select value={priority} wrapperClassName="w-full" onChange={(e) => setPriority(e.target.value)}>
+              <option value="">Sem prioridade</option>
+              {PRIORITIES.map((p) => <option key={p.key} value={p.key}>{p.label}</option>)}
+            </Select>
+          </Field>
+          <Field label="Prazo">
+            <input type="date" value={due} onChange={(e) => setDue(e.target.value)} className={`${inputClass} w-full`} />
+          </Field>
+        </div>
+        <Field label="Responsável">
+          <input value={assignee} maxLength={40} onChange={(e) => setAssignee(e.target.value)} className={`${inputClass} w-full`} />
+        </Field>
+        {error && <p role="alert" className="text-paragraph-xs text-error-base">{error}</p>}
+      </div>
+    </Modal>
   );
 }
 
@@ -161,6 +450,10 @@ function CardDialog({ card, canEdit, me, isOwner, act, optimistic, error, onClos
   const [assignee, setAssignee] = useState(card.assignee ?? "");
   const [confirming, setConfirming] = useState(false);
   const save = (patch: Record<string, unknown>) => act({ action: "updateCard", cardId: card.id, ...patch });
+  const set = (patch: Partial<TrackCard>) => {
+    optimistic(card.id, patch);
+    void save(patch);
+  };
 
   return (
     <Modal
@@ -178,6 +471,12 @@ function CardDialog({ card, canEdit, me, isOwner, act, optimistic, error, onClos
                 Excluir
               </Button>
             ))}
+          {canEdit && !card.done && (
+            <Button variant="outline" onClick={() => set({ status: "done", done: true })}>
+              <RiCheckboxCircleLine className="size-4" />
+              Concluir
+            </Button>
+          )}
           <Button onClick={onClose}>
             <RiCheckLine className="size-4" />
             Pronto
@@ -189,19 +488,30 @@ function CardDialog({ card, canEdit, me, isOwner, act, optimistic, error, onClos
         <Field label="Título">
           <input value={title} disabled={!canEdit} maxLength={120} onChange={(e) => setTitle(e.target.value)} onBlur={() => title.trim() && title !== card.title && save({ title })} className={`${inputClass} w-full`} />
         </Field>
-        <div className="grid gap-3 sm:grid-cols-3">
+        <div className="grid grid-cols-2 gap-3">
           <Field label="Etapa">
-            <Select value={card.stage} disabled={!canEdit} wrapperClassName="w-full" onChange={(e) => { const stage = e.target.value as StageKey; optimistic(card.id, { stage }); void save({ stage }); }}>
+            <Select value={card.stage} disabled={!canEdit} wrapperClassName="w-full" onChange={(e) => set({ stage: e.target.value as StageKey })}>
               {STAGES.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
             </Select>
           </Field>
-          <Field label="Responsável">
-            <input value={assignee} disabled={!canEdit} maxLength={40} onChange={(e) => setAssignee(e.target.value)} onBlur={() => assignee !== (card.assignee ?? "") && save({ assignee })} className={`${inputClass} w-full`} />
+          <Field label="Status">
+            <Select value={card.status} disabled={!canEdit} wrapperClassName="w-full" onChange={(e) => set({ status: e.target.value as StatusKey, done: e.target.value === "done" })}>
+              {STATUSES.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
+            </Select>
+          </Field>
+          <Field label="Prioridade">
+            <Select value={card.priority ?? ""} disabled={!canEdit} wrapperClassName="w-full" onChange={(e) => set({ priority: (e.target.value || null) as PriorityKey | null })}>
+              <option value="">Sem prioridade</option>
+              {PRIORITIES.map((p) => <option key={p.key} value={p.key}>{p.label}</option>)}
+            </Select>
           </Field>
           <Field label="Prazo">
-            <input type="date" value={card.due ?? ""} disabled={!canEdit} onChange={(e) => { optimistic(card.id, { due: e.target.value || null }); void save({ due: e.target.value || null }); }} className={`${inputClass} w-full`} />
+            <input type="date" value={card.due ?? ""} disabled={!canEdit} onChange={(e) => set({ due: e.target.value || null })} className={`${inputClass} w-full`} />
           </Field>
         </div>
+        <Field label="Responsável">
+          <input value={assignee} disabled={!canEdit} maxLength={40} onChange={(e) => setAssignee(e.target.value)} onBlur={() => assignee !== (card.assignee ?? "") && save({ assignee })} className={`${inputClass} w-full`} />
+        </Field>
         <Field label="Descrição">
           <textarea value={description} disabled={!canEdit} rows={3} maxLength={4000} onChange={(e) => setDescription(e.target.value)} onBlur={() => description !== card.description && save({ description })} className={`${inputClass} h-auto w-full resize-y py-2`} />
         </Field>

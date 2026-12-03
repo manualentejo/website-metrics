@@ -15,6 +15,7 @@ export interface SiteResult { site: string; strategy: Strategy; ok: boolean; err
 /** Analisa um site (computador e celular), grava o histórico e o instantâneo mais recente. */
 export async function analyzeSite(site: SiteRow, apiKey: string): Promise<SiteResult[]> {
   const results: SiteResult[] = [];
+  if (!site.url) return results; // projeto ainda sem link
   for (const strategy of STRATEGIES) {
     try {
       const psi = await runPsi(site.url, strategy, apiKey);

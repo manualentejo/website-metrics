@@ -109,7 +109,7 @@ export async function refreshMissingIcons() {
   await ensureTable();
   const todo = rows(
     await db.execute(sql`SELECT s.id::text AS id, s.url FROM sites s LEFT JOIN site_icons i ON i.site_id = s.id
-      WHERE i.site_id IS NULL OR (i.url IS NULL AND i.checked_at < now() - interval '3 days')`)
+      WHERE s.url <> '' AND (i.site_id IS NULL OR (i.url IS NULL AND i.checked_at < now() - interval '3 days'))`)
   );
   let found = 0;
   for (const t of todo) if (await refreshSiteIcon(String(t.id), String(t.url))) found++;

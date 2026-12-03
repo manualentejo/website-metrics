@@ -38,17 +38,22 @@ export async function GET() {
 export async function POST(req: NextRequest) {
   const viewer = await getViewer();
   if (!viewer) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  const { url, folderId } = (await req.json()) as { url?: string; folderId?: string | null };
+  const { url, folderId, name: givenName } = (await req.json()) as { url?: string; folderId?: string | null; name?: string };
   if (!viewer.owner && !(folderId && (await canEditFolder(viewer, folderId)))) {
     return NextResponse.json({ error: "Você só pode adicionar sites nos workspaces em que é editor." }, { status: 403 });
   }
-  const n = normalizeSiteUrl(url);
-  if (!n) return NextResponse.json({ error: "Endereço inválido." }, { status: 400 });
-  const normalized = n.url;
-  const existing = await db.select().from(sites).where(eq(sites.url, normalized));
-  if (existing.length) return NextResponse.json({ error: "Esse site já está no painel." }, { status: 409 });
+  // O link do site é opcional: um projeto pode começar só com o nome e receber o link depois.
+  const hasUrl = Boolean(url?.trim());
+  const n = hasUrl ? normalizeSiteUrl(url) : null;
+  if (hasUrl && !n) return NextResponse.json({ error: "Endereço inválido." }, { status: 400 });
+  const normalized = n?.url ?? "";
+  if (n) {
+    const existing = await db.select().from(sites).where(eq(sites.url, normalized));
+    if (existing.length) return NextResponse.json({ error: "Esse site já está no painel." }, { status: 409 });
+  }
 
-  const name = nameFromHost(n.host);
+  const name = givenName?.trim().slice(0, 80) || (n ? nameFromHost(n.host) : "");
+  if (!name) return NextResponse.json({ error: "Dê um nome ao projeto ou informe o link." }, { status: 400 });
   const all = await db.select().from(sites);
   const [site] = await db
     .insert(sites)
@@ -57,7 +62,7 @@ export async function POST(req: NextRequest) {
 
   // Analisa na hora (computador e celular) para o site já entrar com notas.
   const apiKey = process.env.PAGESPEED_API_KEY;
-  const results = apiKey ? await analyzeSite(site, apiKey) : [];
+  const results = apiKey && site.url ? await analyzeSite(site, apiKey) : [];
   return NextResponse.json({ ...site, analysis: results });
 }
 
@@ -106,7 +111,9 @@ export async function PATCH(req: NextRequest) {
     update.name = trimmed;
   }
   let urlChanged = false;
-  if (url !== undefined) {
+  if (url !== undefined && !url.trim()) {
+    update.url = ""; // tira o link do projeto
+  } else if (url !== undefined) {
     const n = normalizeSiteUrl(url);
     if (!n) return NextResponse.json({ error: "Endereço inválido." }, { status: 400 });
     const clash = await db.select().from(sites).where(eq(sites.url, n.url));

@@ -50,7 +50,7 @@ export default function SiteSettingsDialog({ site, folders, snippet, defaultOpen
     const res = await fetch("/api/sites", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id: site.id, name, folderId: folderId || null, ...(urlChanged ? { url } : {}) }),
+      body: JSON.stringify({ id: site.id, name, folderId: folderId || null, ...(urlChanged ? { url: url.trim() } : {}) }),
     });
     const data = await res.json().catch(() => null);
     setBusy(null);
@@ -128,7 +128,7 @@ export default function SiteSettingsDialog({ site, folders, snippet, defaultOpen
               <input value={name} onChange={(e) => setName(e.target.value)} maxLength={80} className={`${inputClass} w-full`} />
             </Field>
             <Field
-              label="Endereço (domínio)"
+              label="Link do site (opcional)"
               hint={urlChanged ? "Ao salvar, o site é analisado de novo no endereço novo (cerca de 1 minuto). O histórico antigo continua." : undefined}
             >
               <input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="seusite.com" className={`${inputClass} w-full`} />

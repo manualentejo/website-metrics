@@ -179,7 +179,7 @@ export default function WebsiteInventory({ rows, owner, editableIds = [], initia
                       <SiteIcon url={r.url} name={r.name} size={32} className="ring-1 ring-inset ring-stroke-soft-200" />
                       <span className="min-w-0 max-w-[11rem]">
                         <span className="block truncate text-label-sm text-text-strong-950">{r.name}</span>
-                        <span className="block truncate text-paragraph-xs text-text-sub-600">{bare(r.url)}</span>
+                        <span className="block truncate text-paragraph-xs text-text-sub-600">{bare(r.url) || "Sem link"}</span>
                       </span>
                     </Link>
                   </td>

@@ -86,7 +86,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   };
 
   const scope = await getEditScope(viewer);
-  const auditable = p.allSites.filter((s) => scope.all || scope.sites.has(s.id));
+  const auditable = p.rows.filter((s) => s.url && (scope.all || scope.sites.has(s.id))).map((s) => ({ id: s.id, name: s.name }));
   const perfNow = lastValue(p.series.performance.current);
   const perfPrev = lastValue(p.series.performance.previous);
   const series: SeriesPair | null =

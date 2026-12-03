@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import { db } from "@/db/client";
-import type { StageKey, TrackCard } from "@/lib/trackingTypes";
+import type { PriorityKey, StageKey, StatusKey, TrackCard } from "@/lib/trackingTypes";
 
 let ensured = false;
 async function ensure() {
@@ -33,6 +33,10 @@ async function ensure() {
     text text NOT NULL,
     created_at timestamptz NOT NULL DEFAULT now()
   )`);
+  await db.execute(sql`ALTER TABLE track_cards ADD COLUMN IF NOT EXISTS status text NOT NULL DEFAULT 'todo'`);
+  await db.execute(sql`ALTER TABLE track_cards ADD COLUMN IF NOT EXISTS priority text`);
+  // cartões concluídos antes de existir o status
+  await db.execute(sql`UPDATE track_cards SET status = 'done' WHERE done AND status <> 'done'`);
   ensured = true;
 }
 
@@ -42,7 +46,7 @@ const rows = (r: unknown) => r as Row[];
 export async function getBoard(siteId: string): Promise<TrackCard[]> {
   await ensure();
   const [cards, items, comments] = await Promise.all([
-    db.execute(sql`SELECT id::text, stage, title, description, assignee, to_char(due, 'YYYY-MM-DD') AS due, done FROM track_cards WHERE site_id = ${siteId}::uuid ORDER BY position`),
+    db.execute(sql`SELECT id::text, stage, title, description, assignee, to_char(due, 'YYYY-MM-DD') AS due, done, status, priority FROM track_cards WHERE site_id = ${siteId}::uuid ORDER BY position`),
     db.execute(sql`SELECT i.id::text, i.card_id::text, i.text, i.done FROM track_items i JOIN track_cards c ON c.id = i.card_id WHERE c.site_id = ${siteId}::uuid ORDER BY i.position`),
     db.execute(sql`SELECT m.id::text, m.card_id::text, m.author_email, m.author_name, m.text, m.created_at FROM track_comments m JOIN track_cards c ON c.id = m.card_id WHERE c.site_id = ${siteId}::uuid ORDER BY m.created_at`),
   ]);
@@ -55,6 +59,8 @@ export async function getBoard(siteId: string): Promise<TrackCard[]> {
     assignee: (c.assignee as string | null) ?? null,
     due: (c.due as string | null) ?? null,
     done: Boolean(c.done),
+    status: c.status as StatusKey,
+    priority: (c.priority as PriorityKey | null) ?? null,
     items: rows(items).filter((i) => i.card_id === c.id).map((i) => ({ id: String(i.id), text: String(i.text), done: Boolean(i.done) })),
     comments: rows(comments)
       .filter((m) => m.card_id === c.id)
@@ -62,10 +68,34 @@ export async function getBoard(siteId: string): Promise<TrackCard[]> {
   }));
 }
 
-/** Resumo de todos os cartões (para a página geral). */
-export async function getAllCardStates(): Promise<{ siteId: string; stage: StageKey; done: boolean }[]> {
+export interface CardSummary {
+  id: string;
+  siteId: string;
+  stage: StageKey;
+  status: StatusKey;
+  priority: PriorityKey | null;
+  title: string;
+  description: string;
+  assignee: string | null;
+  due: string | null;
+  done: boolean;
+}
+
+/** Todos os cartões, sem subtarefas e comentários (para a página geral). */
+export async function getAllCards(): Promise<CardSummary[]> {
   await ensure();
-  return rows(await db.execute(sql`SELECT site_id::text AS site_id, stage, done FROM track_cards`)).map((r) => ({ siteId: String(r.site_id), stage: r.stage as StageKey, done: Boolean(r.done) }));
+  return rows(await db.execute(sql`SELECT id::text, site_id::text AS site_id, stage, status, priority, title, description, assignee, to_char(due, 'YYYY-MM-DD') AS due, done FROM track_cards ORDER BY due NULLS LAST, position`)).map((r) => ({
+    id: String(r.id),
+    siteId: String(r.site_id),
+    stage: r.stage as StageKey,
+    status: r.status as StatusKey,
+    priority: (r.priority as PriorityKey | null) ?? null,
+    title: String(r.title),
+    description: String(r.description ?? ""),
+    assignee: (r.assignee as string | null) ?? null,
+    due: (r.due as string | null) ?? null,
+    done: Boolean(r.done),
+  }));
 }
 
 // Modelo inicial: as três etapas da empresa, com um ponto de partida que dá para mudar à vontade.
@@ -89,9 +119,11 @@ export async function startTracking(siteId: string) {
   }
 }
 
-export async function addCard(siteId: string, stage: StageKey, title: string) {
+export async function addCard(siteId: string, c: { stage: StageKey; title: string; status?: StatusKey; priority?: PriorityKey | null; due?: string | null; assignee?: string | null }) {
   await ensure();
-  await db.execute(sql`INSERT INTO track_cards (site_id, stage, title) VALUES (${siteId}::uuid, ${stage}, ${title})`);
+  const status = c.status ?? "todo";
+  await db.execute(sql`INSERT INTO track_cards (site_id, stage, title, status, done, priority, due, assignee)
+    VALUES (${siteId}::uuid, ${c.stage}, ${c.title}, ${status}, ${status === "done"}, ${c.priority ?? null}, ${c.due ?? null}::date, ${c.assignee ?? null})`);
 }
 
 export interface CardPatch {
@@ -101,6 +133,8 @@ export interface CardPatch {
   due?: string | null;
   done?: boolean;
   stage?: StageKey;
+  status?: StatusKey;
+  priority?: PriorityKey | null;
 }
 
 // Todas as escritas filtram pelo site, para um id de outro site nunca ser alterado.
@@ -111,7 +145,10 @@ export async function updateCard(siteId: string, id: string, p: CardPatch) {
   if (p.description !== undefined) await db.execute(sql`UPDATE track_cards SET description = ${p.description} WHERE ${where}`);
   if (p.assignee !== undefined) await db.execute(sql`UPDATE track_cards SET assignee = ${p.assignee} WHERE ${where}`);
   if (p.due !== undefined) await db.execute(sql`UPDATE track_cards SET due = ${p.due}::date WHERE ${where}`);
-  if (p.done !== undefined) await db.execute(sql`UPDATE track_cards SET done = ${p.done} WHERE ${where}`);
+  // status e "concluído" andam sempre juntos
+  const status = p.status ?? (p.done === undefined ? undefined : p.done ? "done" : "todo");
+  if (status !== undefined) await db.execute(sql`UPDATE track_cards SET status = ${status}, done = ${status === "done"} WHERE ${where}`);
+  if (p.priority !== undefined) await db.execute(sql`UPDATE track_cards SET priority = ${p.priority} WHERE ${where}`);
   if (p.stage !== undefined) await db.execute(sql`UPDATE track_cards SET stage = ${p.stage} WHERE ${where}`);
 }
 

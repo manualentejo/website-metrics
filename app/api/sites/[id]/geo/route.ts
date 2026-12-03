@@ -19,6 +19,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const [site] = await db.select().from(sites).where(eq(sites.id, id));
   if (!site) return NextResponse.json({ error: "Site não encontrado." }, { status: 404 });
 
+  if (!site.url) return NextResponse.json({ error: "Adicione o link do site nas configurações do projeto primeiro." }, { status: 400 });
+
   const body = (await req.json().catch(() => ({}))) as {
     action?: string;
     brand?: string;

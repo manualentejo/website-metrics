@@ -4,7 +4,7 @@ import { visibleSites } from "@/lib/insights";
 import { getProfile } from "@/lib/profile";
 import { canEditSite } from "@/lib/roles";
 import { addCard, addComment, addItem, deleteCard, deleteComment, deleteItem, getBoard, startTracking, toggleItem, updateCard, type CardPatch } from "@/lib/tracking";
-import { isStage } from "@/lib/trackingTypes";
+import { isPriority, isStage, isStatus } from "@/lib/trackingTypes";
 
 export const dynamic = "force-dynamic";
 
@@ -29,7 +29,14 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     case "addCard": {
       const title = str(b.title, 120);
       if (!isStage(b.stage) || !title) return bad();
-      await addCard(siteId, b.stage, title);
+      await addCard(siteId, {
+        stage: b.stage,
+        title,
+        status: isStatus(b.status) ? b.status : "todo",
+        priority: isPriority(b.priority) ? b.priority : null,
+        due: typeof b.due === "string" && /^\d{4}-\d{2}-\d{2}$/.test(b.due) ? b.due : null,
+        assignee: str(b.assignee, 40) || null,
+      });
       break;
     }
     case "updateCard": {
@@ -41,6 +48,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       if (b.due !== undefined) p.due = typeof b.due === "string" && /^\d{4}-\d{2}-\d{2}$/.test(b.due) ? b.due : null;
       if (typeof b.done === "boolean") p.done = b.done;
       if (isStage(b.stage)) p.stage = b.stage;
+      if (isStatus(b.status)) p.status = b.status;
+      if (b.priority !== undefined) p.priority = isPriority(b.priority) ? b.priority : null;
       await updateCard(siteId, b.cardId, p);
       break;
     }
