@@ -70,7 +70,6 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
     <AppShell active="relatorios">
       <Page
         title="Relatórios"
-        subtitle={`Todo(a) ${WEEKDAYS[settings.weekday]} às ${String(settings.hour).padStart(2, "0")}:00 (Brasília) o relatório da semana fica disponível em PDF, com todos os sites.`}
         actions={
           <div className="flex items-center gap-1">
             <Link href={`/relatorios?m=${prev}`} aria-label="Mês anterior" className={buttonClass("outline", "icon")}>
@@ -163,6 +162,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
             })}
           </div>
         </Card>
+        <p className="text-paragraph-xs text-text-sub-600">{`Todo(a) ${WEEKDAYS[settings.weekday]} às ${String(settings.hour).padStart(2, "0")}:00 (Brasília) o relatório da semana fica disponível em PDF, com todos os sites.`}</p>
       </Page>
     </AppShell>
   );

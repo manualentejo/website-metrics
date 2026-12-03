@@ -17,7 +17,7 @@ export default async function SitesPage() {
   const [{ rows, folders }, scope] = await Promise.all([loadInventory(viewer), getEditScope(viewer)]);
 
   return (
-    <Page title="Sites" subtitle="Adicione, compare e configure os sites monitorados. Abra um site para ver desempenho, SEO e GEO.">
+    <Page title="Sites">
       {viewer.owner && <AddSiteBar folders={folders} />}
       <WebsiteInventory rows={rows} owner={viewer.owner} editableIds={[...scope.sites]} initialDevice={device} />
     </Page>

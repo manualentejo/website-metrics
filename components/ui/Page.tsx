@@ -2,26 +2,23 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 
 // Cabeçalho + largura padrão de todas as páginas do painel.
+// Regra do design system: o título é só o heading. Sem subtítulo e sem texto acima dele,
+// no mesmo padrão em todas as páginas; ações usam o <Button> compartilhado.
 export function Page({
   title,
-  subtitle,
   actions,
   children,
   width = "max-w-none",
 }: {
   title: ReactNode;
-  subtitle?: ReactNode;
   actions?: ReactNode;
   children: ReactNode;
   width?: string;
 }) {
   return (
     <div className={`mx-auto space-y-6 px-4 py-6 sm:px-8 sm:py-8 ${width}`}>
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h1 className="text-title-h5 text-text-strong-950">{title}</h1>
-          {subtitle && <p className="mt-1 text-paragraph-sm text-text-sub-600">{subtitle}</p>}
-        </div>
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="min-w-0 text-title-h5 text-text-strong-950">{title}</h1>
         {actions}
       </header>
       {children}

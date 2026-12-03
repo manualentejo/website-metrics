@@ -3,7 +3,6 @@ import AppShell from "@/components/AppShell";
 import ProfileForm from "@/components/ProfileForm";
 import SettingsForm from "@/components/SettingsForm";
 import { Page, Segmented } from "@/components/ui/Page";
-import Avatar from "@/components/ui/Avatar";
 import { getViewer } from "@/lib/access";
 import { getProfile } from "@/lib/profile";
 import { getSettings } from "@/lib/settings";
@@ -34,15 +33,7 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
     <AppShell active="perfil">
       <Page
         width="max-w-4xl"
-        title={
-          <span className="flex items-center gap-3">
-            <Avatar name={name} image={image} size={44} />
-            <span>
-              {name}
-              <span className="block text-paragraph-sm font-normal text-text-sub-600">{profile.role ?? viewer.email}</span>
-            </span>
-          </span>
-        }
+        title="Perfil"
         actions={<Segmented label="Seções do perfil" items={tabs} />}
       >
         {tab === "dados" && (

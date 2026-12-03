@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   RiAddLine,
@@ -16,10 +17,7 @@ import {
   RiFlagLine,
   RiLayoutColumnLine,
   RiListCheck2,
-  RiLoader3Line,
-  RiPercentLine,
   RiSearchLine,
-  RiStackLine,
 } from "@remixicon/react";
 import Button from "@/components/ui/Button";
 import Modal, { Field } from "@/components/ui/Modal";
@@ -61,22 +59,123 @@ function Avatar({ name }: { name: string }) {
   );
 }
 
-function Stat({ icon: Icon, value, label, alert = false }: { icon: typeof RiStackLine; value: string | number; label: string; alert?: boolean }) {
+export interface Health {
+  performance: number | null;
+  seo: number | null;
+  geo: number | null;
+}
+
+/** Trilha Preview 1 → Preview 2 → Final: mostra o avanço e filtra o quadro por etapa. */
+function StageTrail({ cards, selected, onSelect }: { cards: TrackCard[]; selected: "" | StageKey; onSelect: (s: "" | StageKey) => void }) {
+  const progress = progressOf(cards);
+  const overdue = cards.filter(late).length;
+  const next = cards.filter((c) => !c.done && c.due && c.due >= todayKey()).sort((a, b) => a.due!.localeCompare(b.due!))[0];
+  const done = cards.filter((c) => c.done).length;
   return (
-    <div className="panel-edge flex items-center gap-3 rounded-2xl bg-bg-white-0 p-4">
-      <span className={`flex size-10 flex-shrink-0 items-center justify-center rounded-xl ${alert ? "bg-error-base" : "bg-bg-strong-950"} text-text-white-0`}>
-        <Icon className="size-5" />
-      </span>
-      <span className="min-w-0">
-        <span className="block text-title-h5 tabular-nums text-text-strong-950">{value}</span>
-        <span className="block truncate text-paragraph-xs text-text-sub-600">{label}</span>
-      </span>
-    </div>
+    <section aria-label="Andamento do projeto" className="panel-edge flex min-w-0 flex-col gap-3 rounded-2xl bg-bg-white-0 p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-label-md text-text-strong-950">
+          {progress.finished ? "Projeto concluído" : `Etapa atual: ${progress.current?.label ?? "—"}`}
+          <span className="ml-2 text-paragraph-sm tabular-nums text-text-sub-600">{Math.round((done / cards.length) * 100)}%</span>
+        </h2>
+        <span className="flex flex-wrap items-center gap-2">
+          {overdue > 0 && <Pill className="bg-error-lighter text-error-base"><RiErrorWarningLine className="size-3" />{overdue} {overdue === 1 ? "atrasada" : "atrasadas"}</Pill>}
+          {next && <Pill className="bg-bg-weak-50 text-text-sub-600"><RiCalendarLine className="size-3" />Próximo prazo: {day(next.due!)}</Pill>}
+        </span>
+      </div>
+      <ol className="grid gap-2 sm:grid-cols-3">
+        {progress.stages.map((s, i) => {
+          const pct = s.total ? Math.round((s.done / s.total) * 100) : 0;
+          const complete = s.total > 0 && s.done === s.total;
+          const on = selected === s.key;
+          return (
+            <li key={s.key}>
+              <button type="button" aria-pressed={on} title={on ? "Mostrar todas as etapas" : `Mostrar só ${s.label}`} onClick={() => onSelect(on ? "" : s.key)} className={`h-full w-full rounded-xl p-3 text-left ring-1 ring-inset transition hover:bg-[color:var(--accent-soft)] ${on ? "bg-[color:var(--accent-soft)] ring-stroke-strong-950" : "ring-stroke-soft-200"}`}>
+                <span className="flex items-center gap-2">
+                  <span className={`flex size-6 flex-shrink-0 items-center justify-center rounded-full text-label-xs ${complete ? "bg-success-base text-text-white-0" : progress.current?.key === s.key ? "bg-bg-strong-950 text-text-white-0" : "bg-bg-soft-200 text-text-sub-600"}`}>
+                    {complete ? <RiCheckLine className="size-3.5" /> : i + 1}
+                  </span>
+                  <span className="min-w-0 flex-1 truncate text-label-sm text-text-strong-950">{s.label}</span>
+                  <span className="text-paragraph-xs tabular-nums text-text-sub-600">{s.done}/{s.total}</span>
+                </span>
+                <span className="mt-2.5 block h-1.5 overflow-hidden rounded-full bg-bg-soft-200">
+                  <span className={`block h-full rounded-full ${complete ? "bg-success-base" : "bg-bg-strong-950"}`} style={{ width: `${pct}%` }} />
+                </span>
+              </button>
+            </li>
+          );
+        })}
+      </ol>
+    </section>
+  );
+}
+
+/** Notas do site ligadas ao projeto, com atalho para cada ferramenta. */
+function SiteHealth({ siteId, health }: { siteId: string; health: Health }) {
+  const items = [
+    { label: "Desempenho", value: health.performance, tab: "performance" },
+    { label: "SEO", value: health.seo, tab: "performance" },
+    { label: "GEO", value: health.geo, tab: "geo" },
+  ];
+  return (
+    <section aria-label="Saúde do site" className="panel-edge flex flex-col gap-3 rounded-2xl bg-bg-white-0 p-4">
+      <h2 className="text-label-md text-text-strong-950">Saúde do site</h2>
+      <ul className="grid flex-1 grid-cols-3 gap-2">
+        {items.map((i) => {
+          const tone = i.value === null ? "text-text-soft-400" : i.value >= 90 ? "text-success-base" : i.value >= 50 ? "text-warning-base" : "text-error-base";
+          return (
+            <li key={i.label}>
+              <Link href={`/site/${siteId}/${i.tab}`} className="flex h-full flex-col items-center justify-center rounded-xl px-2 py-3 ring-1 ring-inset ring-stroke-soft-200 transition hover:bg-[color:var(--accent-soft)]">
+                <span className={`text-title-h5 tabular-nums ${tone}`}>{i.value ?? "—"}</span>
+                <span className="text-paragraph-xs text-text-sub-600">{i.label}</span>
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
+function QuickAdd({ label, onAdd }: { label: string; onAdd: (title: string) => Promise<boolean> }) {
+  const [open, setOpen] = useState(false);
+  const [title, setTitle] = useState("");
+  const [busy, setBusy] = useState(false);
+  if (!open) {
+    return (
+      <button type="button" onClick={() => setOpen(true)} className="flex h-9 w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-stroke-sub-300 text-label-sm text-text-sub-600 hover:bg-[color:var(--accent-soft)] hover:text-text-strong-950">
+        <RiAddLine className="size-4" />
+        Adicionar tarefa
+      </button>
+    );
+  }
+  async function add() {
+    if (!title.trim() || busy) return;
+    setBusy(true);
+    if (await onAdd(title.trim())) setTitle("");
+    setBusy(false);
+  }
+  return (
+    <input
+      autoFocus
+      value={title}
+      maxLength={120}
+      readOnly={busy}
+      aria-label={`Nova tarefa em ${label}`}
+      placeholder="Título e Enter"
+      onChange={(e) => setTitle(e.target.value)}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") void add();
+        if (e.key === "Escape") setOpen(false);
+      }}
+      onBlur={() => !title.trim() && setOpen(false)}
+      className={`${inputClass} w-full`}
+    />
   );
 }
 
 /** Quadro do projeto: indicadores, visões (Kanban, Lista, Calendário) e tarefas por etapa ou status. */
-export default function TrackBoard({ siteId, initial, canEdit, me, isOwner }: { siteId: string; initial: TrackCard[]; canEdit: boolean; me: string; isOwner: boolean }) {
+export default function TrackBoard({ siteId, initial, canEdit, me, isOwner, health }: { siteId: string; initial: TrackCard[]; canEdit: boolean; me: string; isOwner: boolean; health: Health | null }) {
   const [cards, setCards] = useState(initial);
   const [openId, setOpenId] = useState<string | null>(null);
   const [creating, setCreating] = useState<Partial<{ stage: StageKey; status: StatusKey; due: string }> | null>(null);
@@ -116,6 +215,7 @@ export default function TrackBoard({ siteId, initial, canEdit, me, isOwner }: { 
 
   if (!cards.length) {
     return (
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
       <div className="panel-edge rounded-2xl bg-bg-white-0 px-6 py-12 text-center">
         <h2 className="text-label-lg text-text-strong-950">Este projeto ainda não tem tarefas</h2>
         <p className="mx-auto mt-1 max-w-md text-paragraph-sm text-text-sub-600">Comece com o modelo das etapas Preview 1, Preview 2 e Final, que você pode editar.</p>
@@ -126,22 +226,20 @@ export default function TrackBoard({ siteId, initial, canEdit, me, isOwner }: { 
         )}
         {error && <p role="alert" className="mt-3 text-paragraph-xs text-error-base">{error}</p>}
       </div>
+      {health && <SiteHealth siteId={siteId} health={health} />}
+      </div>
     );
   }
 
-  const progress = progressOf(cards);
-  const doneCount = cards.filter((c) => c.done).length;
   const term = q.trim().toLowerCase();
   const list = cards.filter((c) => (!stage || c.stage === stage) && (!priority || c.priority === priority) && (!term || `${c.title} ${c.description} ${c.assignee ?? ""}`.toLowerCase().includes(term)));
   const open = cards.find((c) => c.id === openId) ?? null;
 
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat icon={RiStackLine} value={cards.length} label="Tarefas no projeto" />
-        <Stat icon={RiLoader3Line} value={cards.filter((c) => c.status === "doing" || c.status === "review").length} label="Em andamento ou revisão" />
-        <Stat icon={RiPercentLine} value={`${Math.round((doneCount / cards.length) * 100)}%`} label={progress.finished ? "Projeto concluído" : `Concluído · etapa ${progress.current?.label ?? "-"}`} />
-        <Stat icon={RiErrorWarningLine} value={cards.filter(late).length} label="Atrasadas" alert={cards.some(late)} />
+      <div className={`grid gap-4 ${health ? "lg:grid-cols-[minmax(0,1fr)_22rem]" : ""}`}>
+        <StageTrail cards={cards} selected={stage} onSelect={setStage} />
+        {health && <SiteHealth siteId={siteId} health={health} />}
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
@@ -169,10 +267,6 @@ export default function TrackBoard({ siteId, initial, canEdit, me, isOwner }: { 
           <RiSearchLine className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-text-soft-400" />
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar tarefa" className={`${inputClass} w-full pl-9`} />
         </label>
-        <Select value={stage} onChange={(e) => setStage(e.target.value as "" | StageKey)} aria-label="Etapa" wrapperClassName="w-36">
-          <option value="">Todas etapas</option>
-          {STAGES.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
-        </Select>
         <Select value={priority} onChange={(e) => setPriority(e.target.value as "" | PriorityKey)} aria-label="Prioridade" wrapperClassName="w-36">
           <option value="">Prioridade</option>
           {PRIORITIES.map((p) => <option key={p.key} value={p.key}>{p.label}</option>)}
@@ -187,7 +281,7 @@ export default function TrackBoard({ siteId, initial, canEdit, me, isOwner }: { 
 
       {error && <p role="alert" className="text-paragraph-sm text-error-base">{error}</p>}
 
-      {view === "kanban" && <Kanban cards={list} group={group} canEdit={canEdit} onOpen={setOpenId} onNew={setCreating} onMove={move} />}
+      {view === "kanban" && <Kanban cards={list} group={group} canEdit={canEdit} onOpen={setOpenId} onQuickAdd={(patch, title) => act({ action: "addCard", title, stage: patch.stage ?? (stage || progressOf(cards).current?.key || "preview1"), status: patch.status ?? "todo" })} onNew={setCreating} onMove={move} />}
       {view === "lista" && <ListView cards={list} canEdit={canEdit} onOpen={setOpenId} onMove={move} />}
       {view === "calendario" && <CalendarView cards={list} canEdit={canEdit} onOpen={setOpenId} onNew={setCreating} />}
 
@@ -197,7 +291,7 @@ export default function TrackBoard({ siteId, initial, canEdit, me, isOwner }: { 
   );
 }
 
-function Kanban({ cards, group, canEdit, onOpen, onNew, onMove }: { cards: TrackCard[]; group: Group; canEdit: boolean; onOpen: (id: string) => void; onNew: (p: { stage?: StageKey; status?: StatusKey }) => void; onMove: (id: string, p: { stage?: StageKey; status?: StatusKey }) => void }) {
+function Kanban({ cards, group, canEdit, onOpen, onNew, onMove, onQuickAdd }: { onQuickAdd: (p: { stage?: StageKey; status?: StatusKey }, title: string) => Promise<boolean>; cards: TrackCard[]; group: Group; canEdit: boolean; onOpen: (id: string) => void; onNew: (p: { stage?: StageKey; status?: StatusKey }) => void; onMove: (id: string, p: { stage?: StageKey; status?: StatusKey }) => void }) {
   const [drag, setDrag] = useState<string | null>(null);
   const [over, setOver] = useState<string | null>(null);
   const columns =
@@ -268,7 +362,11 @@ function Kanban({ cards, group, canEdit, onOpen, onNew, onMove }: { cards: Track
                     </li>
                   );
                 })}
-                {items.length === 0 && <li className="rounded-2xl border border-dashed border-stroke-sub-300 px-3 py-5 text-center text-paragraph-xs text-text-soft-400">Sem tarefas</li>}
+                {canEdit ? (
+                  <li><QuickAdd label={col.label} onAdd={(title) => onQuickAdd(col.patch, title)} /></li>
+                ) : (
+                  items.length === 0 && <li className="px-3 py-5 text-center text-paragraph-xs text-text-soft-400">Sem tarefas</li>
+                )}
               </ul>
             </section>
           );

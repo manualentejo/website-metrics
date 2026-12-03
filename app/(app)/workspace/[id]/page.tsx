@@ -34,7 +34,6 @@ export default async function WorkspacePage({ params }: { params: Promise<{ id: 
           {folder.name}
         </span>
       }
-      subtitle="Sites deste workspace. Compare as notas por dispositivo."
       actions={
         viewer.owner && (
           <div className="flex flex-wrap items-center gap-2">

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { notFound, redirect } from "next/navigation";
-import { RiArrowLeftSLine, RiExternalLinkLine } from "@remixicon/react";
+import { RiExternalLinkLine, RiLink } from "@remixicon/react";
 import { and, desc, eq, isNull } from "drizzle-orm";
 import { db } from "@/db/client";
 import { reports } from "@/db/schema";
@@ -11,6 +11,7 @@ import AskGeminiButton from "@/components/gemini/AskGeminiButton";
 import GeminiDrawer from "@/components/gemini/GeminiDrawer";
 import RunAuditButton from "@/components/overview/RunAuditButton";
 import SiteIcon from "@/components/SiteIcon";
+import { buttonClass } from "@/components/ui/Button";
 import SiteSwitcher from "./SiteSwitcher";
 import { getViewer } from "@/lib/access";
 import { canEditSite } from "@/lib/roles";
@@ -76,41 +77,34 @@ export default async function SiteWorkspace({
 
   return (
     <AppShell activeSiteId={siteId}>
-      <div className="px-4 pt-6 sm:px-8">
-        <Link href="/" className="mb-3 inline-flex items-center gap-0.5 text-paragraph-xs text-text-sub-600 hover:text-text-strong-950">
-          <RiArrowLeftSLine className="size-4" />
-          Visão geral
-        </Link>
-
-        <header className="flex flex-wrap items-start justify-between gap-4">
+      <div className="px-4 pt-6 sm:px-8 sm:pt-8">
+        <header className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3">
-            <SiteIcon url={site.url} name={site.name} size={44} className="p-1.5 ring-1 ring-inset ring-stroke-soft-200" />
-            <div className="min-w-0">
-              <h1 className="truncate text-title-h5 text-text-strong-950">{site.name}</h1>
-              {site.url ? (
-                <a href={site.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-paragraph-xs text-text-sub-600 hover:text-text-strong-950">
-                  {domain}
-                  <RiExternalLinkLine className="size-3.5" />
-                </a>
-              ) : (
-                <Link href={`/site/${siteId}/settings?config=1`} className="text-paragraph-xs text-text-sub-600 underline underline-offset-2 hover:text-text-strong-950">
-                  {canEdit ? "Adicionar o link do site" : "Sem link do site"}
-                </Link>
-              )}
-            </div>
+            <SiteIcon url={site.url} name={site.name} size={32} />
+            <h1 className="truncate text-title-h5 text-text-strong-950">{site.name}</h1>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <SiteSwitcher sites={all.map((s) => ({ id: s.id, name: s.name }))} currentId={siteId} tab={current.path} />
             <StatusSelect siteId={site.id} status={site.status as Status} readOnly={!canEdit} />
+            {site.url ? (
+              <a href={site.url} target="_blank" rel="noreferrer" title={domain} className={buttonClass("outline")}>
+                <RiExternalLinkLine className="size-4" />
+                Abrir site
+              </a>
+            ) : (
+              canEdit && (
+                <Link href={`/site/${siteId}/settings?config=1`} className={buttonClass("outline")}>
+                  <RiLink className="size-4" />
+                  Adicionar link
+                </Link>
+              )
+            )}
             {canEdit && site.url && <RunAuditButton sites={[{ id: site.id, name: site.name }]} label="Executar auditoria" />}
             <AskGeminiButton />
           </div>
         </header>
-        <p className="mt-2 text-paragraph-xs text-text-soft-400">
-          {!site.url ? "Sem link do site: as notas de desempenho, SEO e GEO aparecem depois que ele for adicionado." : last ? `Última auditoria: ${formatDateTime(last.ranAt)}` : "Nenhuma auditoria ainda. A primeira roda na próxima sexta às 15h (Brasília), ou use Executar auditoria."}
-        </p>
 
-        <nav aria-label="Seções do site" className="-mx-1 mt-4 flex items-center justify-between gap-4 overflow-x-auto border-b border-stroke-soft-200">
+        <nav aria-label="Seções do site" className="-mx-1 mt-5 flex items-center justify-between gap-4 overflow-x-auto border-b border-stroke-soft-200">
           <div className="flex">
             {MAIN.map((t) => (
               <Link key={t.key} href={link(t)} aria-current={tab === t.key ? "page" : undefined} className={tabCls(tab === t.key)}>
@@ -118,7 +112,8 @@ export default async function SiteWorkspace({
               </Link>
             ))}
           </div>
-          <div className="flex">
+          <div className="flex items-center">
+            {site.url && <span className="mr-2 hidden whitespace-nowrap text-paragraph-xs text-text-soft-400 lg:inline">{last ? `Auditado ${formatDateTime(last.ranAt)}` : "Ainda sem auditoria"}</span>}
             {SECONDARY.filter((t) => canEdit || t.key !== "settings").map((t) => (
               <Link key={t.key} href={link(t)} aria-current={tab === t.key ? "page" : undefined} className={tabCls(tab === t.key)}>
                 {t.label}
