@@ -18,10 +18,11 @@ import { visibleSites } from "@/lib/insights";
 import { formatDateTime } from "@/lib/format";
 import type { Status } from "@/lib/types";
 
-export type SiteTab = "overview" | "seo" | "geo" | "performance" | "analytics" | "competitors" | "history" | "settings";
+export type SiteTab = "overview" | "tracking" | "seo" | "geo" | "performance" | "analytics" | "competitors" | "history" | "settings";
 
 const MAIN: { key: SiteTab; label: string; path: string }[] = [
   { key: "overview", label: "Visão geral", path: "" },
+  { key: "tracking", label: "Acompanhamento", path: "/acompanhamento" },
   { key: "performance", label: "Desempenho", path: "/performance" },
   { key: "geo", label: "GEO", path: "/geo" },
 ];
