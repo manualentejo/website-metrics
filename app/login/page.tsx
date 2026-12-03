@@ -30,8 +30,8 @@ export default function LoginPage() {
     <main className="grid min-h-screen bg-bg-white-0 lg:grid-cols-2">
       <section className="flex flex-col px-6 py-8 sm:px-12">
         <div className="flex items-center gap-2.5">
-          <span className="flex size-8 items-center justify-center rounded-lg bg-bg-strong-950 text-label-sm text-text-white-0">M</span>
-          <span className="text-label-md text-text-strong-950">Métricas</span>
+          <span className="flex size-8 items-center justify-center rounded-lg bg-bg-strong-950 text-label-sm text-text-white-0">W</span>
+          <span className="text-label-md text-text-strong-950">Website Metrics</span>
         </div>
 
         <div className="mx-auto flex w-full max-w-[360px] flex-1 flex-col justify-center py-12">

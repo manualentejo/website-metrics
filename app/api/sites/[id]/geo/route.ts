@@ -3,17 +3,19 @@ import { eq } from "drizzle-orm";
 import { db } from "@/db/client";
 import { sites } from "@/db/schema";
 import { getViewer } from "@/lib/access";
+import { canEditSite } from "@/lib/roles";
 import { runGeoAudit } from "@/lib/geoAudit";
 import { addPrompts, getGeo, removePrompt, runGeoCheck, saveSettings, suggestPrompts } from "@/lib/geo";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
 
-// Gerencia e roda a verificação de visibilidade em IA de um site. Só o dono.
+// Gerencia e roda a verificação de visibilidade em IA de um site. Dono ou editor do site.
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const viewer = await getViewer();
-  if (!viewer?.owner) return NextResponse.json({ error: "Unauthorized" }, { status: 403 });
+  if (!viewer) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const { id } = await params;
+  if (!(await canEditSite(viewer, id))) return NextResponse.json({ error: "Unauthorized" }, { status: 403 });
   const [site] = await db.select().from(sites).where(eq(sites.id, id));
   if (!site) return NextResponse.json({ error: "Site não encontrado." }, { status: 404 });
 

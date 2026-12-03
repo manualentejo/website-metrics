@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getViewer } from "@/lib/access";
+import { canEditSite } from "@/lib/roles";
 import { visibleSites } from "@/lib/insights";
 import { FIX_STATES, setFixMeta, type FixState } from "@/lib/fixStatus";
 
@@ -13,7 +14,7 @@ export async function PATCH(req: NextRequest) {
   if (!b.key || !b.siteId || b.key.length > 300) return NextResponse.json({ error: "Dados inválidos" }, { status: 400 });
   if (!b.key.startsWith(`${b.siteId}|`)) return NextResponse.json({ error: "Chave inválida" }, { status: 400 });
   const site = (await visibleSites(viewer)).find((s) => s.id === b.siteId);
-  if (!site) return NextResponse.json({ error: "Sem acesso" }, { status: 403 });
+  if (!site || !(await canEditSite(viewer, site.id))) return NextResponse.json({ error: "Sem permissão para editar" }, { status: 403 });
 
   const patch: { status?: FixState; assignee?: string | null } = {};
   if (b.status !== undefined) {

@@ -12,6 +12,7 @@ import ComparisonChart from "@/components/charts/ComparisonChart";
 import ChartEmptyState from "@/components/charts/ChartEmptyState";
 import { RiEyeLine, RiMedalLine, RiSwordLine, RiHistoryLine } from "@remixicon/react";
 import { formatDateTime } from "@/lib/format";
+import { canEditSite } from "@/lib/roles";
 import { ENGINES, engineLabel, engineStatus, getGeo } from "@/lib/geo";
 import { getGeoAudits } from "@/lib/geoAudit";
 import { dayKey } from "@/lib/portfolio";
@@ -24,6 +25,7 @@ export default async function SiteGeoPage({ params, searchParams }: { params: Pr
   const { id } = await params;
   const { v } = await searchParams;
   const { viewer, site } = await requireSite(id);
+  const canEdit = await canEditSite(viewer, id);
 
   let geo: Awaited<ReturnType<typeof getGeo>> | null = null;
   let loadError: string | null = null;
@@ -119,7 +121,7 @@ export default async function SiteGeoPage({ params, searchParams }: { params: Pr
           <Card>
             <CardHeader title="Seu site está pronto para as IAs?" description="GEO é fazer o ChatGPT, o Gemini e o Perplexity entenderem e citarem o seu site. Esta auditoria lê o site, sem usar IA e sem custo." />
             <div className="space-y-5 p-5">
-              <GeoAuditPanel siteId={id} score={audit?.score ?? null} previousScore={audits[1]?.score ?? null} checks={audit?.checks ?? []} canRun={viewer.owner} />
+              <GeoAuditPanel siteId={id} score={audit?.score ?? null} previousScore={audits[1]?.score ?? null} checks={audit?.checks ?? []} canRun={canEdit} />
               {auditSeries.length >= 2 && (
                 <div>
                   <p className="mb-2 text-label-xs uppercase tracking-wide text-text-soft-400">Evolução da nota</p>
@@ -286,7 +288,7 @@ export default async function SiteGeoPage({ params, searchParams }: { params: Pr
               </>
             )}
 
-            {viewer.owner ? (
+            {canEdit ? (
               <details id="config" open={!latest} className="group rounded-2xl bg-bg-white-0 shadow-regular-xs ring-1 ring-inset ring-stroke-soft-200">
                 <summary className="flex cursor-pointer list-none items-center justify-between gap-3 p-5">
                   <span>

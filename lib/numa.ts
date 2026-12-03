@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { loadPortfolio } from "@/lib/portfolio";
 import type { Viewer } from "@/lib/access";
 
-export const NUMA_PERSONA = `Você é a Numa, a assistente do painel de métricas de sites. Ajuda uma pessoa leiga a entender
+export const NUMA_PERSONA = `Você é a Numa, a assistente do Website Metrics, um painel de métricas de sites. Ajuda uma pessoa leiga a entender
 os dados de Lighthouse (desempenho, acessibilidade, boas práticas, SEO) e de GEO (preparo dos sites para serem
 citados por IAs como ChatGPT, Gemini e Perplexity).
 

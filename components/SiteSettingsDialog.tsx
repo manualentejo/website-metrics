@@ -14,12 +14,14 @@ interface Props {
   folders: { id: string; name: string }[];
   snippet: string;
   defaultOpen?: boolean;
+  /** Só o dono muda o workspace e exclui o site. */
+  canManage?: boolean;
 }
 
 const bare = (u: string) => u.replace(/^https?:\/\//, "").replace(/\/$/, "");
 
 // Configurações do site: nome, endereço, workspace e exclusão.
-export default function SiteSettingsDialog({ site, folders, snippet, defaultOpen = false }: Props) {
+export default function SiteSettingsDialog({ site, folders, snippet, defaultOpen = false, canManage = true }: Props) {
   const [open, setOpen] = useState(defaultOpen);
   const [name, setName] = useState(site.name);
   const [url, setUrl] = useState(bare(site.url));
@@ -131,14 +133,14 @@ export default function SiteSettingsDialog({ site, folders, snippet, defaultOpen
             >
               <input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="seusite.com" className={`${inputClass} w-full`} />
             </Field>
-            <Field label="Workspace">
+            {canManage && <Field label="Workspace">
               <Select value={folderId} onChange={(e) => setFolderId(e.target.value)} wrapperClassName="w-full">
                 <option value="">Sem workspace</option>
                 {folders.map((f) => (
                   <option key={f.id} value={f.id}>{f.name}</option>
                 ))}
               </Select>
-            </Field>
+            </Field>}
 
             {error && <p role="alert" className="text-paragraph-xs text-error-base">{error}</p>}
 
@@ -147,10 +149,10 @@ export default function SiteSettingsDialog({ site, folders, snippet, defaultOpen
                 <RiRefreshLine className="h-3.5 w-3.5" />
                 {busy === "analyze" ? "Analisando… (cerca de 1 min)" : "Analisar de novo"}
               </Button>
-              <Button variant="outline" size="sm" onClick={() => setConfirming(true)} className="text-error-base hover:text-error-base">
+              {canManage && <Button variant="outline" size="sm" onClick={() => setConfirming(true)} className="text-error-base hover:text-error-base">
                 <RiDeleteBinLine className="h-3.5 w-3.5" />
                 Excluir site
-              </Button>
+              </Button>}
             </div>
           </div>
         )}

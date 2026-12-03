@@ -7,8 +7,8 @@ import Providers from "@/components/Providers";
 const dmSans = DM_Sans({ subsets: ["latin"], display: "swap", variable: "--font-sans" });
 
 export const metadata: Metadata = {
-  title: "MINO · Métricas de Sites",
-  description: "Painel interno de acompanhamento semanal do Google Lighthouse",
+  title: "Website Metrics",
+  description: "Desempenho, SEO, GEO e acompanhamento de websites",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

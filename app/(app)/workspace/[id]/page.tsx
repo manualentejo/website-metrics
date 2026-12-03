@@ -7,6 +7,7 @@ import { Page } from "@/components/ui/Page";
 import { getViewer } from "@/lib/access";
 import { loadInventory } from "@/lib/inventory";
 import { getDevice } from "@/lib/device";
+import { getEditScope } from "@/lib/roles";
 import { getFolderIcons } from "@/lib/folderIcons";
 import WorkspaceIcon from "@/components/WorkspaceIcon";
 
@@ -19,6 +20,7 @@ export default async function WorkspacePage({ params }: { params: Promise<{ id: 
   const viewer = await getViewer();
   if (!viewer) redirect("/login");
   const [{ rows: all, folders }, folderIcons] = await Promise.all([loadInventory(viewer), getFolderIcons().catch(() => ({}) as Record<string, string>)]);
+  const scope = await getEditScope(viewer);
   const folder = folders.find((f) => f.id === id);
   if (!folder) notFound();
   const rows = all.filter((r) => r.folderId === id);
@@ -46,8 +48,8 @@ export default async function WorkspacePage({ params }: { params: Promise<{ id: 
         )
       }
     >
-      {viewer.owner && <AddSiteBar folders={folders} defaultFolderId={id} />}
-      <WebsiteInventory rows={rows} owner={viewer.owner} initialDevice={device} showWorkspace={false} />
+      {(scope.all || scope.folders.has(id)) && <AddSiteBar folders={viewer.owner ? folders : [folder]} defaultFolderId={id} />}
+      <WebsiteInventory rows={rows} owner={viewer.owner} editableIds={[...scope.sites]} initialDevice={device} showWorkspace={false} />
     </Page>
   );
 }

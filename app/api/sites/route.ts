@@ -6,6 +6,8 @@ import { sites, reports } from "@/db/schema";
 import { asc, desc, eq } from "drizzle-orm";
 import { analyzeSite } from "@/lib/runAnalysis";
 import { nameFromHost, normalizeSiteUrl } from "@/lib/url";
+import { getViewer } from "@/lib/access";
+import { canEditFolder, canEditSite } from "@/lib/roles";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
@@ -34,11 +36,12 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
-  const session = await getServerSession(authOptions);
-  if (!isOwner(session?.user?.email)) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 403 });
-  }
+  const viewer = await getViewer();
+  if (!viewer) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const { url, folderId } = (await req.json()) as { url?: string; folderId?: string | null };
+  if (!viewer.owner && !(folderId && (await canEditFolder(viewer, folderId)))) {
+    return NextResponse.json({ error: "Você só pode adicionar sites nos workspaces em que é editor." }, { status: 403 });
+  }
   const n = normalizeSiteUrl(url);
   if (!n) return NextResponse.json({ error: "Endereço inválido." }, { status: 400 });
   const normalized = n.url;
@@ -59,10 +62,8 @@ export async function POST(req: NextRequest) {
 }
 
 export async function PATCH(req: NextRequest) {
-  const session = await getServerSession(authOptions);
-  if (!isOwner(session?.user?.email)) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 403 });
-  }
+  const viewer = await getViewer();
+  if (!viewer) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const body = await req.json();
   const { id, status, visibility, folderId, name, url, reanalyze } = body as {
@@ -77,6 +78,10 @@ export async function PATCH(req: NextRequest) {
 
   if (!id) {
     return NextResponse.json({ error: "Invalid payload" }, { status: 400 });
+  }
+  if (!viewer.owner) {
+    const moves = visibility !== undefined || (folderId !== undefined && folderId !== (await db.select().from(sites).where(eq(sites.id, id)))[0]?.folderId);
+    if (moves || !(await canEditSite(viewer, id))) return NextResponse.json({ error: "Sem permissão para essa mudança." }, { status: 403 });
   }
 
   const update: Record<string, unknown> = {};

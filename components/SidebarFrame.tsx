@@ -70,7 +70,7 @@ export default function SidebarFrame({ sidebar, children, initialCollapsed = fal
           >
             <RiMenuLine className="size-5" />
           </button>
-          <span className="text-label-md text-text-strong-950">Métricas</span>
+          <span className="text-label-md text-text-strong-950">Website Metrics</span>
         </div>
 
         {open && (

@@ -67,7 +67,7 @@ function Score({ c, best }: { c: Cell; best?: boolean }) {
  * Lista e comparação de sites: busca, filtro de status, ordenação, notas por dispositivo (Computador/Celular)
  * com variação e a nota GEO. A troca de dispositivo atualiza a tabela na hora, sem recarregar.
  */
-export default function WebsiteInventory({ rows, owner, initialDevice = "desktop", showWorkspace: showWs = true }: { rows: InventoryRow[]; owner: boolean; initialDevice?: Device; showWorkspace?: boolean }) {
+export default function WebsiteInventory({ rows, owner, editableIds = [], initialDevice = "desktop", showWorkspace: showWs = true }: { rows: InventoryRow[]; owner: boolean; editableIds?: string[]; initialDevice?: Device; showWorkspace?: boolean }) {
   const [q, setQ] = useState("");
   const [status, setStatus] = useState<"" | Status>("");
   const [sort, setSort] = useState<SortKey>("name");
@@ -192,13 +192,13 @@ export default function WebsiteInventory({ rows, owner, initialDevice = "desktop
                     <Score c={{ v: r.geo, d: null }} best={list.length > 1 && r.geo !== null && r.geo === best.geo} />
                   </td>
                   {showWorkspace && <td className="hidden px-3 py-2.5 text-paragraph-sm text-text-sub-600 xl:table-cell">{r.folder ?? "—"}</td>}
-                  <td className="px-3 py-2.5"><StatusSelect siteId={r.id} status={r.status} readOnly={!owner} /></td>
+                  <td className="px-3 py-2.5"><StatusSelect siteId={r.id} status={r.status} readOnly={!owner && !editableIds.includes(r.id)} /></td>
                   <td className="px-3 py-2.5 sm:px-4">
                     <div className="flex items-center justify-end gap-1">
                       <Link href={`/site/${r.id}`} className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-label-xs text-text-sub-600 hover:bg-bg-soft-200 hover:text-text-strong-950">
                         Abrir <RiArrowRightUpLine className="size-3.5" />
                       </Link>
-                      {owner && (
+                      {(owner || editableIds.includes(r.id)) && (
                         <Link
                           href={`/site/${r.id}/settings`}
                           aria-label={`Configurar ${r.name}`}

@@ -5,6 +5,7 @@ import { RiErrorWarningLine, RiFileChartLine, RiGlobalLine, RiRobot2Line, RiSear
 import { Segmented } from "@/components/ui/Page";
 import DeviceToggle from "@/components/DeviceToggle";
 import { getDevice } from "@/lib/device";
+import { getEditScope } from "@/lib/roles";
 import { buttonClass } from "@/components/ui/Button";
 import MetricCard from "@/components/charts/MetricCard";
 import TrendIndicator from "@/components/charts/TrendIndicator";
@@ -84,7 +85,8 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
     return q.toString() ? `/?${q}` : "/";
   };
 
-  const auditable = viewer.owner ? p.allSites : [];
+  const scope = await getEditScope(viewer);
+  const auditable = p.allSites.filter((s) => scope.all || scope.sites.has(s.id));
   const perfNow = lastValue(p.series.performance.current);
   const perfPrev = lastValue(p.series.performance.previous);
   const series: SeriesPair | null =

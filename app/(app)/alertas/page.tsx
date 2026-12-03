@@ -10,6 +10,7 @@ import { Card } from "@/components/ui/Card";
 import { Page, Segmented } from "@/components/ui/Page";
 import { getViewer } from "@/lib/access";
 import { getDevice } from "@/lib/device";
+import { getEditScope } from "@/lib/roles";
 import { getFixMeta, knownAssignees } from "@/lib/fixStatus";
 import { loadAlerts, loadTasks, type Alert, type TaskTab } from "@/lib/insights";
 
@@ -30,6 +31,7 @@ export default async function AlertsPage({ searchParams }: { searchParams: Promi
   if (!viewer) redirect("/login");
 
   const device = await getDevice();
+  const scope = await getEditScope(viewer);
   const tab = TABS.find((t) => t.key === sp.tab)?.key ?? "performance";
   const sev = sp.sev === "critical" || sp.sev === "warning" ? sp.sev : "";
   const showDone = sp.st === "done";
@@ -121,7 +123,7 @@ export default async function AlertsPage({ searchParams }: { searchParams: Promi
             <Card>
               <ul className="divide-y divide-stroke-soft-200">
                 {list.slice(0, 60).map((t, i) => (
-                  <TaskRow key={t.key} task={t} index={i + 1} people={people} canEdit />
+                  <TaskRow key={t.key} task={t} index={i + 1} people={people} canEdit={scope.all || scope.sites.has(t.siteId)} />
                 ))}
               </ul>
             </Card>

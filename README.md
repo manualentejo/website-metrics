@@ -1,6 +1,6 @@
-# MINO — Painel de Métricas de Sites
+# Website Metrics
 
-Painel interno para acompanhar semanalmente as métricas do Google Lighthouse (via PageSpeed Insights API v5) dos sites da MINO.
+Painel interno para acompanhar semanalmente as métricas do Google Lighthouse (via PageSpeed Insights API v5) dos sites monitorados.
 
 ## Stack
 - Next.js (App Router) + Tailwind CSS + Inter

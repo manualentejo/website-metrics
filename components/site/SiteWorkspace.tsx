@@ -13,6 +13,7 @@ import RunAuditButton from "@/components/overview/RunAuditButton";
 import SiteIcon from "@/components/SiteIcon";
 import SiteSwitcher from "./SiteSwitcher";
 import { getViewer } from "@/lib/access";
+import { canEditSite } from "@/lib/roles";
 import { visibleSites } from "@/lib/insights";
 import { formatDateTime } from "@/lib/format";
 import type { Status } from "@/lib/types";
@@ -56,6 +57,7 @@ export default async function SiteWorkspace({
   query?: string;
 }) {
   const { viewer, site, all } = await requireSite(siteId);
+  const canEdit = await canEditSite(viewer, siteId);
   const [last] = await db
     .select({ ranAt: reports.ranAt })
     .from(reports)
@@ -92,8 +94,8 @@ export default async function SiteWorkspace({
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <SiteSwitcher sites={all.map((s) => ({ id: s.id, name: s.name }))} currentId={siteId} tab={current.path} />
-            <StatusSelect siteId={site.id} status={site.status as Status} readOnly={!viewer.owner} />
-            {viewer.owner && <RunAuditButton sites={[{ id: site.id, name: site.name }]} label="Executar auditoria" />}
+            <StatusSelect siteId={site.id} status={site.status as Status} readOnly={!canEdit} />
+            {canEdit && <RunAuditButton sites={[{ id: site.id, name: site.name }]} label="Executar auditoria" />}
             <AskGeminiButton />
           </div>
         </header>
@@ -110,7 +112,7 @@ export default async function SiteWorkspace({
             ))}
           </div>
           <div className="flex">
-            {SECONDARY.map((t) => (
+            {SECONDARY.filter((t) => canEdit || t.key !== "settings").map((t) => (
               <Link key={t.key} href={link(t)} aria-current={tab === t.key ? "page" : undefined} className={tabCls(tab === t.key)}>
                 {t.label}
               </Link>
